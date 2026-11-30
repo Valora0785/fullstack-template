@@ -37,7 +37,7 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
     @GetMapping("/api/auth/me")
-    public ResponseEntity<Map<String, Long>> me(HttpServletRequest request) {
+    public ResponseEntity<AuthService.CurrentUser> me(HttpServletRequest request) {
         var session = request.getSession(false);
         if (session == null) {
             return ResponseEntity.status(401).build();
@@ -48,9 +48,11 @@ public class AuthController {
             return ResponseEntity.status(401).build();
         }
 
-        return ResponseEntity.ok()
-                .cacheControl(CacheControl.noStore())
-                .body(Map.of("userId", currentUserId));
+        return authService.findCurrentUser(currentUserId)
+                .map(user -> ResponseEntity.ok()
+                        .cacheControl(CacheControl.noStore())
+                        .body(user))
+                .orElseGet(() -> ResponseEntity.status(401).build());
     }
     @PostMapping("/api/auth/logout")
     public ResponseEntity<Void> logout(HttpServletRequest request) {

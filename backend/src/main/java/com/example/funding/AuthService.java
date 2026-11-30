@@ -46,4 +46,18 @@ public class AuthService {
     }
 
     private record LoginAccount(long id, String passwordHash) {}
+
+    public record CurrentUser(long userId, String username, String displayName) {}
+
+    public java.util.Optional<CurrentUser> findCurrentUser(long userId) {
+        return jdbcTemplate.query(
+                "SELECT id, username, display_name FROM app_user WHERE id = ?",
+                (rs, rowNum) -> new CurrentUser(
+                        rs.getLong("id"),
+                        rs.getString("username"),
+                        rs.getString("display_name")
+                ),
+                userId
+        ).stream().findFirst();
+    }
 }
