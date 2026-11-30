@@ -49,6 +49,7 @@ async function createDashboardDraft(event) {
 
     if (response.status === 201) {
       form.reset()
+      draftDialog.value?.close()
       draftMessage.value = '草稿已保存，可在「我的申请」中查看。'
       if (budgetProject.value?.projectId === projectId) {
         recentApplicationsVersion.value += 1
@@ -145,6 +146,9 @@ const matchingMyProjects = computed(() => {
       project.name.toLowerCase().includes(keyword),
   )
 })
+
+const isGlobalAdmin = computed(() => currentUser.value?.globalAdmin === true)
+const canUseApplicationPages = computed(() => !isGlobalAdmin.value && !isFinanceOnly.value)
 
 const approvalProject = computed(() =>
     projects.value?.find(project => project.roles?.includes('TEACHER')) ?? null,
@@ -320,7 +324,7 @@ watch(
     async ([page, project], previous, onCleanup) => {
       recentOwnApplications.value = []
       recentApplicationsMessage.value = ''
-      if (page !== 'dashboard' || !project) return
+      if (page !== 'dashboard' || !project || isGlobalAdmin.value) return
 
       const controller = new AbortController()
       onCleanup(() => controller.abort())
@@ -348,10 +352,11 @@ watch(
     },
 )
 
-watch(budgetProject, async (project, previousProject, onCleanup) => {
+watch([activePage, budgetProject], async ([page, project], _previous, onCleanup) => {
   budget.value = null
   budgetMessage.value = ''
   if (!project) return
+  if (page !== 'dashboard' || !project) return
 
   const controller = new AbortController()
   onCleanup(() => controller.abort())
@@ -430,6 +435,44 @@ async function loadOwnApplications(projectId) {
   }
 }
 
+async function updateOwnDraft(event, applicationId) {
+  const projectId = ownApplicationsProjectId.value
+  if (projectId === null || isSubmittingDraft.value) return
+
+  const fields = new FormData(event.currentTarget)
+  const purpose = String(fields.get('purpose') ?? '').trim()
+  const amount = String(fields.get('amount') ?? '').trim()
+  const requestedFen = Math.round(Number(amount) * 100)
+
+  if (!purpose || !/^\d+(\.\d{1,2})?$/.test(amount)
+      || !Number.isSafeInteger(requestedFen) || requestedFen <= 0) {
+    ownApplicationsMessage.value = '请填写用途和大于零的金额，金额最多两位小数。'
+    return
+  }
+
+  isSubmittingDraft.value = true
+  ownApplicationsMessage.value = ''
+
+  try {
+    const response = await fetch(`/api/projects/${projectId}/drafts/${applicationId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ purpose, requestedFen }),
+    })
+
+    if (response.status !== 204) {
+      ownApplicationsMessage.value = `保存修改失败（HTTP ${response.status}）。`
+      return
+    }
+
+    await loadOwnApplications(projectId)
+  } catch {
+    ownApplicationsMessage.value = '无法确认保存结果，请重新打开我的申请查看。'
+  } finally {
+    isSubmittingDraft.value = false
+  }
+}
+
 async function submitOwnDraft(applicationId) {
   const projectId = ownApplicationsProjectId.value
   if (projectId === null || isSubmittingDraft.value) return
@@ -444,13 +487,65 @@ async function submitOwnDraft(applicationId) {
     )
 
     if (response.status !== 204) {
-      ownApplicationsMessage.value = `提交失败（HTTP ${response.status}）`
+      let message = `提交失败（HTTP ${response.status}）`
+
+      if (response.status === 409) {
+        const error = await response.json().catch(() => null)
+
+        if (error?.code === 'INSUFFICIENT_BUDGET') {
+          message = '可用预算不足，草稿已保留。'
+        } else if (error?.code === 'NO_ELIGIBLE_APPROVER') {
+          message = '当前项目没有合格的审批人，请联系项目管理员。草稿已保留。'
+        }
+      }
+
+      ownApplicationsMessage.value = message
       return
     }
 
     await loadOwnApplications(projectId)
   } catch {
     ownApplicationsMessage.value = '无法连接申请服务，请重试。'
+  } finally {
+    isSubmittingDraft.value = false
+  }
+}
+
+async function cancelOwnApplication(event, applicationId) {
+  const projectId = ownApplicationsProjectId.value
+  if (projectId === null || isSubmittingDraft.value) return
+
+  const fields = new FormData(event.currentTarget)
+  const reason = String(fields.get('cancellationReason') ?? '').trim()
+
+  if (!reason) {
+    ownApplicationsMessage.value = '请输入取消原因。'
+    return
+  }
+
+  if (!window.confirm('确认取消这笔申请？取消后无法继续办理。')) return
+
+  isSubmittingDraft.value = true
+  ownApplicationsMessage.value = ''
+
+  try {
+    const response = await fetch(
+        `/api/projects/${projectId}/applications/${applicationId}/cancel`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reason }),
+        },
+    )
+
+    if (response.status !== 204) {
+      ownApplicationsMessage.value = `取消失败（HTTP ${response.status}），请核对申请状态。`
+      return
+    }
+
+    await loadOwnApplications(projectId)
+  } catch {
+    ownApplicationsMessage.value = '无法确认取消结果，请重新打开我的申请查看状态。'
   } finally {
     isSubmittingDraft.value = false
   }
@@ -531,6 +626,44 @@ async function approveApplication(event, applicationId) {
   }
 }
 
+async function rejectApplication(event, applicationId) {
+  const projectId = pendingProjectId.value
+  if (projectId === null || isApproving.value) return
+
+  const fields = new FormData(event.currentTarget)
+  const reason = String(fields.get('rejectionReason') ?? '').trim()
+
+  if (!reason) {
+    pendingApplicationsMessage.value = '请输入驳回原因。'
+    return
+  }
+
+  isApproving.value = true
+  pendingApplicationsMessage.value = ''
+
+  try {
+    const response = await fetch(
+        `/api/projects/${projectId}/applications/${applicationId}/reject`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reason }),
+        },
+    )
+
+    if (response.status !== 204) {
+      pendingApplicationsMessage.value = `驳回失败（HTTP ${response.status}）`
+      return
+    }
+
+    await loadPendingApplications(projectId)
+  } catch {
+    pendingApplicationsMessage.value = '无法连接审批服务，请重试。'
+  } finally {
+    isApproving.value = false
+  }
+}
+
 const pendingSettlements = ref([])
 const pendingSettlementsMessage = ref('')
 
@@ -576,7 +709,7 @@ const isManagingMembers = ref(false)
 
 const managedProject = computed(() =>
     projects.value?.find(project =>
-        project.projectId === managedProjectId.value && project.roles?.includes('ADMIN'),
+        project.projectId === managedProjectId.value && isGlobalAdmin.value,
     ) ?? null,
 )
 
@@ -607,7 +740,7 @@ async function loadManagedMembers(projectId, requestUser) {
 
 async function openProjectMembers(project) {
   const requestUser = currentUser.value
-  if (!requestUser || !project.roles?.includes('ADMIN') || isManagingMembers.value) return
+  if (!requestUser || !isGlobalAdmin.value || isManagingMembers.value) return
 
   managedProjectId.value = project.projectId
   activePage.value = 'project-members'
@@ -618,6 +751,18 @@ async function openProjectMembers(project) {
   } finally {
     if (currentUser.value === requestUser) isManagingMembers.value = false
   }
+}
+
+const projectMemberRoleLabels = {
+  ADMIN: '项目管理员',
+  TEACHER: '老师',
+  FINANCE: '财务',
+}
+
+function formatProjectMemberRoles(roles) {
+  return roles?.length
+      ? roles.map(role => projectMemberRoleLabels[role] ?? role).join('、')
+      : '普通成员'
 }
 
 async function saveProjectMember(event, userId = null) {
@@ -658,9 +803,8 @@ async function saveProjectMember(event, userId = null) {
     if (response.status === 201) {
       form.reset()
       memberActionMessage.value = action + '成功。'
-      if (!assigningRole) {
-        await loadManagedMembers(project.projectId, requestUser)
-      } else if (memberId === requestUser.userId) {
+      await loadManagedMembers(project.projectId, requestUser)
+      if (assigningRole && currentUser.value === requestUser && memberId === requestUser.userId) {
         await loadProjects()
       }
     } else if (response.status === 409) {
@@ -679,11 +823,67 @@ async function saveProjectMember(event, userId = null) {
   }
 }
 
+const createProjectDialog = ref(null)
+const createProjectMessage = ref('')
+const isCreatingProject = ref(false)
+
+function openCreateProjectDialog() {
+  createProjectMessage.value = ''
+  createProjectDialog.value?.showModal()
+}
+
+function guardProjectDialog(event) {
+  if (isCreatingProject.value) event.preventDefault()
+}
+
+async function createProject(event) {
+  const requestUser = currentUser.value
+  if (!isGlobalAdmin.value || isCreatingProject.value) return
+
+  const form = event.currentTarget
+  const fields = new FormData(form)
+  const name = String(fields.get('name') ?? '').trim()
+  const budget = String(fields.get('budget') ?? '').trim()
+  const totalBudgetFen = Math.round(Number(budget) * 100)
+  if (!name || !/^\d+(\.\d{1,2})?$/.test(budget) || !Number.isSafeInteger(totalBudgetFen)) {
+    createProjectMessage.value = '请填写项目名称和有效的预算，金额最多两位小数。'
+    return
+  }
+
+  isCreatingProject.value = true
+  createProjectMessage.value = ''
+  try {
+    const response = await fetch('/api/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, totalBudgetFen }),
+    })
+    if (currentUser.value !== requestUser) return
+    if (response.status !== 201) {
+      createProjectMessage.value = '创建失败（HTTP ' + response.status + '）。'
+      return
+    }
+
+    form.reset()
+    createProjectDialog.value?.close()
+    myProjectSearch.value = ''
+    await loadProjects()
+  } catch {
+    if (currentUser.value === requestUser) {
+      createProjectMessage.value = '未能确认创建结果，请刷新项目列表查看。'
+    }
+  } finally {
+    if (currentUser.value === requestUser) isCreatingProject.value = false
+  }
+}
+
 async function loadProjects() {
+  const requestUser = currentUser.value
   projectsMessage.value = '正在加载项目…'
 
   try {
     const response = await fetch('/api/projects/me')
+    if (currentUser.value !== requestUser) return
     if (!response.ok) {
       projectsMessage.value = response.status === 401
           ? '请重新登录后查看项目。'
@@ -691,10 +891,14 @@ async function loadProjects() {
       return
     }
 
-    projects.value = await response.json()
+    const loadedProjects = await response.json()
+    if (currentUser.value !== requestUser) return
+    projects.value = loadedProjects
     projectsMessage.value = ''
   } catch {
-    projectsMessage.value = '无法读取项目列表，请稍后重试。'
+    if (currentUser.value === requestUser) {
+      projectsMessage.value = '无法读取项目列表，请稍后重试。'
+    }
   }
 }
 
@@ -772,6 +976,8 @@ async function logout() {
     if (response.status === 204) {
       isLoggedIn.value = false
       currentUser.value = null
+      isCreatingProject.value = false
+      createProjectMessage.value = ''
       managedProjectId.value = null
       managedMembers.value = []
       memberListMessage.value = ''
@@ -856,18 +1062,18 @@ async function logout() {
                 :aria-current="['projects', 'project-members'].includes(activePage) ? 'page' : null"
                 @click="activePage = 'projects'"
             >
-              我的项目
+              {{ isGlobalAdmin ? '全部项目' : '我的项目' }}
             </button>
           </template>
 
-          <small>经费业务</small>
+          <small v-if="!isGlobalAdmin">经费业务</small>
           <button
-              v-if="!isFinanceOnly"
+              v-if="canUseApplicationPages"
               type="button"
-              :aria-current="activePage === 'applications' ? 'page' : null"
-              @click="activePage = 'applications'"
+              :aria-current="activePage === 'own-applications' ? 'page' : null"
+              @click="openOwnApplications()"
           >
-            经费申请
+            我的申请
           </button>
 
           <button
@@ -900,7 +1106,7 @@ async function logout() {
               <button
                   type="button"
                   class="new-application-button"
-                  v-if="!isFinanceOnly"
+                  v-if="canUseApplicationPages"
                   :disabled="!projects?.length"
                   @click="openDraftDialog"
               >
@@ -1004,7 +1210,7 @@ async function logout() {
               </div>
             </section>
 
-            <section v-if="!isFinanceOnly" class="budget-breakdown">
+            <section v-if="canUseApplicationPages" class="budget-breakdown">
               <div class="applications-header">
                 <h3>最近经费申请</h3>
                 <button
@@ -1070,15 +1276,17 @@ async function logout() {
             </form>
             <p role="status">{{ applicationMessage }}</p>
 
-            <label>
-              审批状态
-              <select v-model="statusFilter">
-                <option value="all">全部</option>
-                <option value="pending">待审批</option>
-                <option value="approved">已通过</option>
-                <option value="rejected">已驳回</option>
-              </select>
-            </label>
+            <div class="filter-bar">
+              <label>
+                审批状态
+                <select v-model="statusFilter">
+                  <option value="all">全部</option>
+                  <option value="pending">待审批</option>
+                  <option value="approved">已通过</option>
+                  <option value="rejected">已驳回</option>
+                </select>
+              </label>
+            </div>
             <div class="application-table-wrap" tabindex="0" role="region" aria-label="经费申请表格">
               <table class="application-table">
                 <caption>演示记录</caption>
@@ -1112,12 +1320,42 @@ async function logout() {
           </section>
 
           <section v-if="projects !== null || projectsMessage" v-show="activePage === 'projects'">
-            <h2>我的项目</h2>
+            <div class="applications-header">
+              <h2>{{ isGlobalAdmin ? '全部项目' : '我的项目' }}</h2>
+              <button v-if="isGlobalAdmin" type="button" class="new-application-button"
+                      @click="openCreateProjectDialog">新建项目</button>
+            </div>
 
-            <label>
-              搜索项目
-              <input v-model="myProjectSearch" type="search" placeholder="输入项目名称" />
-            </label>
+            <dialog v-if="isGlobalAdmin" ref="createProjectDialog" class="draft-dialog"
+                    aria-labelledby="create-project-title" @cancel="guardProjectDialog">
+              <h3 id="create-project-title">新建项目</h3>
+              <form @submit.prevent="createProject">
+                <label>
+                  项目名称
+                  <input name="name" maxlength="200" required :disabled="isCreatingProject" />
+                </label>
+                <label>
+                  初始预算（元）
+                  <input name="budget" type="number" min="0" step="0.01" required
+                         :disabled="isCreatingProject" />
+                </label>
+                <p v-if="createProjectMessage" role="status">{{ createProjectMessage }}</p>
+                <div class="button-group dialog-actions">
+                  <button type="button" :disabled="isCreatingProject"
+                          @click="createProjectDialog.close()">关闭</button>
+                  <button type="submit" :disabled="isCreatingProject">
+                    {{ isCreatingProject ? '创建中…' : '创建项目' }}
+                  </button>
+                </div>
+              </form>
+            </dialog>
+
+            <div class="filter-bar">
+              <label>
+                搜索项目
+                <input v-model="myProjectSearch" type="search" placeholder="输入项目名称" />
+              </label>
+            </div>
 
             <p v-if="projectsMessage" role="status">{{ projectsMessage }}</p>
             <p v-else-if="!projects?.length">暂无所属项目</p>
@@ -1149,6 +1387,7 @@ async function logout() {
                   <td>
                     <div class="button-group">
                       <button
+                          v-if="canUseApplicationPages"
                           type="button"
                           :disabled="isSubmittingDraft"
                           @click="openOwnApplications(project.projectId)"
@@ -1174,7 +1413,7 @@ async function logout() {
                       </button>
 
                       <button
-                          v-if="project.roles?.includes('ADMIN')"
+                          v-if="isGlobalAdmin"
                           type="button"
                           :disabled="isManagingMembers"
                           @click="openProjectMembers(project)"
@@ -1194,9 +1433,9 @@ async function logout() {
               <h2>成员管理</h2>
               <button type="button" @click="activePage = 'projects'">返回我的项目</button>
             </div>
-            <p>所属项目：{{ managedProject.name }}</p>
+            <p class="member-project-name">所属项目：{{ managedProject.name }}</p>
 
-            <form class="action-form" @submit.prevent="saveProjectMember($event)">
+            <form class="action-form member-add-form" @submit.prevent="saveProjectMember($event)">
               <label>
                 要添加的用户编号
                 <input name="userId" type="number" min="1" step="1" required
@@ -1214,6 +1453,7 @@ async function logout() {
                 <tr>
                   <th scope="col">用户编号</th>
                   <th scope="col">登录账号</th>
+                  <th scope="col">当前角色</th>
                   <th scope="col">分配角色</th>
                 </tr>
                 </thead>
@@ -1221,6 +1461,7 @@ async function logout() {
                 <tr v-for="member in managedMembers" :key="member.userId" class="application-row">
                   <td>{{ member.userId }}</td>
                   <td>{{ member.username }}</td>
+                  <td>{{ formatProjectMemberRoles(member.roles) }}</td>
                   <td>
                     <form class="action-form" @submit.prevent="saveProjectMember($event, member.userId)">
                       <label>
@@ -1236,7 +1477,7 @@ async function logout() {
                   </td>
                 </tr>
                 <tr v-if="memberListMessage">
-                  <td colspan="3" role="status">{{ memberListMessage }}</td>
+                  <td colspan="4" role="status">{{ memberListMessage }}</td>
                 </tr>
                 </tbody>
               </table>
@@ -1249,18 +1490,20 @@ async function logout() {
             <p v-if="projectsMessage" role="status">{{ projectsMessage }}</p>
             <p v-else-if="!projects?.length">暂无所属项目，无法查看申请。</p>
 
-            <label v-else>
-              所属项目
-              <select
-                  :value="ownApplicationsProjectId"
-                  :disabled="isLoadingOwnApplications || isSubmittingDraft"
-                  @change="openOwnApplications(Number($event.target.value))"
-              >
-                <option v-for="project in projects" :key="project.projectId" :value="project.projectId">
-                  {{ project.name }}
-                </option>
-              </select>
-            </label>
+            <div v-else class="filter-bar">
+              <label>
+                所属项目
+                <select
+                    :value="ownApplicationsProjectId"
+                    :disabled="isLoadingOwnApplications || isSubmittingDraft"
+                    @change="openOwnApplications(Number($event.target.value))"
+                >
+                  <option v-for="project in projects" :key="project.projectId" :value="project.projectId">
+                    {{ project.name }}
+                  </option>
+                </select>
+              </label>
+            </div>
 
             <div v-if="projects?.length" class="application-table-wrap"
                  tabindex="0" role="region" aria-label="我的申请表格">
@@ -1269,6 +1512,8 @@ async function logout() {
                 <tr>
                   <th scope="col">申请事项</th>
                   <th scope="col" class="amount-cell">申请金额</th>
+                  <th scope="col" class="amount-cell">批准金额</th>
+                  <th scope="col" class="amount-cell">实际结算金额</th>
                   <th scope="col">申请状态</th>
                   <th scope="col">操作</th>
                 </tr>
@@ -1278,6 +1523,12 @@ async function logout() {
                     :key="application.applicationId" class="application-row">
                   <td>{{ application.purpose }}</td>
                   <td class="amount-cell">{{ formatBudget(application.requestedFen) }}</td>
+                  <td class="amount-cell">
+                    {{ application.approvedFen == null ? '—' : formatBudget(application.approvedFen) }}
+                  </td>
+                  <td class="amount-cell">
+                    {{ application.settledFen == null ? '尚未结算' : formatBudget(application.settledFen) }}
+                  </td>
                   <td>
                       <span v-if="application.status === 'PENDING_L1'"
                             class="status-badge status-badge--pending">待审批</span>
@@ -1292,16 +1543,51 @@ async function logout() {
                     <span v-else>{{ ownApplicationStatusLabels[application.status] ?? application.status }}</span>
                   </td>
                   <td>
-                    <button v-if="application.status === 'DRAFT'" type="button"
+                    <template v-if="application.status === 'DRAFT'">
+                      <details>
+                        <summary>编辑草稿</summary>
+                        <form class="action-form"
+                              @submit.prevent="updateOwnDraft($event, application.applicationId)">
+                          <label>
+                            用途
+                            <input name="purpose" type="text" :value="application.purpose"
+                                   maxlength="200" required :disabled="isSubmittingDraft" />
+                          </label>
+                          <label>
+                            申请金额（元）
+                            <input name="amount" type="number" :value="(application.requestedFen / 100).toFixed(2)"
+                                   min="0.01" step="0.01" required :disabled="isSubmittingDraft" />
+                          </label>
+                          <button type="submit" :disabled="isSubmittingDraft">保存修改</button>
+                        </form>
+                      </details>
+                      <button type="button" :disabled="isSubmittingDraft"
+                              @click="submitOwnDraft(application.applicationId)">
+                        提交申请
+                      </button>
+                    </template>
+                    <form
+                        v-else-if="['PENDING_L1', 'APPROVED'].includes(application.status)"
+                        class="action-form"
+                        @submit.prevent="cancelOwnApplication($event, application.applicationId)"
+                    >
+                      <label>
+                        取消原因
+                        <input
+                            name="cancellationReason"
+                            type="text"
+                            maxlength="200"
+                            required
                             :disabled="isSubmittingDraft"
-                            @click="submitOwnDraft(application.applicationId)">
-                      提交申请
-                    </button>
+                        />
+                      </label>
+                      <button type="submit" :disabled="isSubmittingDraft">取消申请</button>
+                    </form>
                     <span v-else>—</span>
                   </td>
                 </tr>
                 <tr v-if="ownApplicationsMessage">
-                  <td colspan="4" role="status">{{ ownApplicationsMessage }}</td>
+                  <td colspan="6" role="status">{{ ownApplicationsMessage }}</td>
                 </tr>
                 </tbody>
               </table>
@@ -1311,7 +1597,7 @@ async function logout() {
           <section v-if="approvalProject && activePage === 'approvals'">
             <h2>待我审批</h2>
 
-            <div class="approval-filters">
+            <div class="filter-bar">
               <label>
                 搜索项目
                 <input
@@ -1415,6 +1701,17 @@ async function logout() {
                       </label>
                       <button type="submit" :disabled="isApproving">批准</button>
                     </form>
+                    <form
+                        v-if="approvalStatusFilter === 'PENDING_L1' && application.status === 'PENDING_L1'"
+                        class="action-form"
+                        @submit.prevent="rejectApplication($event, application.applicationId)"
+                    >
+                      <label>
+                        驳回原因
+                        <input name="rejectionReason" type="text" required :disabled="isApproving" />
+                      </label>
+                      <button type="submit" :disabled="isApproving">驳回</button>
+                    </form>
                     <span v-else>—</span>
                   </td>
                 </tr>
@@ -1430,7 +1727,7 @@ async function logout() {
           <section v-if="settlementProject && activePage === 'settlements'">
             <h2>待结算</h2>
 
-            <div class="approval-filters">
+            <div class="filter-bar">
               <label>
                 搜索项目
                 <input
@@ -1555,7 +1852,7 @@ async function logout() {
 </template>
 
 <style scoped>
-.approval-filters {
+.filter-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1563,9 +1860,11 @@ async function logout() {
   margin: 12px 0 16px;
 }
 
-.approval-filters label {
+.filter-bar label {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  max-width: 100%;
   gap: 8px;
 }
 
@@ -1796,8 +2095,8 @@ async function logout() {
   background: var(--color-background);
 }
 
-.approval-filters input[type='search'],
-select {
+.system-layout input,
+.system-layout select {
   box-sizing: border-box;
   min-height: 36px;
   padding: 6px 10px;
@@ -1807,13 +2106,15 @@ select {
   color: #30362f;
   font: inherit;
   font-size: 14px;
+  line-height: 20px;
+  max-width: 100%;
 }
 
-.approval-filters input[type='search'] {
-  width: 152px;
+.filter-bar input[type='search'] {
+  width: 12rem;
 }
 
-select {
+.system-layout select {
   max-width: min(100%, 17rem);
 }
 
@@ -1826,8 +2127,8 @@ select:enabled:hover {
   border-color: #91ad9a;
 }
 
-.approval-filters input:focus-visible,
-select:focus-visible {
+.system-layout input:focus-visible,
+.system-layout select:focus-visible {
   outline: 2px solid #286044;
   outline-offset: 2px;
 }
@@ -1998,6 +2299,7 @@ button[type='submit']:enabled:hover,
 
 .action-form {
   align-items: end;
+  gap: 12px;
 }
 
 .action-form label {
@@ -2005,29 +2307,10 @@ button[type='submit']:enabled:hover,
   gap: 4px;
 }
 
-.action-form input,
-.draft-dialog input {
-  box-sizing: border-box;
-  min-height: 36px;
-  padding: 6px 10px;
-  border: 1px solid #cdd7cf;
-  border-radius: 8px;
-  background: #fff;
-  color: #30362f;
-  font: inherit;
-  font-size: 14px;
-  line-height: 20px;
-}
-
 .action-form input[type='number'] {
   width: 112px;
 }
 
-.action-form input:focus-visible,
-.draft-dialog input:focus-visible {
-  outline: 2px solid #286044;
-  outline-offset: 2px;
-}
 .status-badge--canceled {
   background: #edf0ee;
   color: #46534b;
@@ -2038,5 +2321,17 @@ button[type='submit']:enabled:hover,
   align-items: center;
   flex-wrap: wrap;
   gap: 8px;
+}
+.member-project-name {
+  margin-bottom: 12px;
+}
+
+.member-add-form {
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.member-add-form + [role='status'] {
+  margin-bottom: 12px;
 }
 </style>
