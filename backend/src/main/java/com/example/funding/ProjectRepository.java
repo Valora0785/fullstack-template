@@ -49,11 +49,16 @@ public class ProjectRepository {
     }
 
     public record ProjectMember(long userId, String username) {}
-    public record ProjectSummary(long projectId, String name) {}
+    public record ProjectSummary(long projectId, String name, List<String> roles) {}
 
     public List<ProjectSummary> findProjectsForMember(long currentUserId) {
         String sql = """
-            SELECT p.id, p.name
+            SELECT p.id, p.name,
+                   (
+                       SELECT GROUP_CONCAT(r.role_code ORDER BY r.role_code)
+                       FROM project_role_assignment r
+                       WHERE r.project_id = p.id AND r.user_id = m.user_id
+                   ) AS roles
             FROM research_project p
             JOIN project_member m ON m.project_id = p.id
             WHERE m.user_id = ?
@@ -62,14 +67,17 @@ public class ProjectRepository {
 
         return jdbcTemplate.query(
                 sql,
-                (rs, rowNum) -> new ProjectSummary(
-                        rs.getLong("id"),
-                        rs.getString("name")
-                ),
+                (rs, rowNum) -> {
+                    String roles = rs.getString("roles");
+                    return new ProjectSummary(
+                            rs.getLong("id"),
+                            rs.getString("name"),
+                            roles == null ? List.of() : List.of(roles.split(","))
+                    );
+                },
                 currentUserId
         );
     }
-
     public List<ProjectMember> findProjectMembers(long projectId) {
         String sql = """
             SELECT m.user_id, u.username
