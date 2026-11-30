@@ -12,8 +12,11 @@ import org.springframework.web.bind.annotation.PutMapping;
 public class DraftController {
     private final DraftService draftService;
 
-    public DraftController(DraftService draftService) {
+    private final ProjectRepository projectRepository;
+
+    public DraftController(DraftService draftService, ProjectRepository projectRepository) {
         this.draftService = draftService;
+        this.projectRepository = projectRepository;
     }
 
     public record DraftRequest(String purpose, Long requestedFen) {}
@@ -31,6 +34,9 @@ public class DraftController {
         Long currentUserId = (Long) session.getAttribute("userId");
         if (currentUserId == null) {
             return ResponseEntity.status(401).build();
+        }
+        if (projectRepository.isGlobalAdmin(currentUserId)) {
+            return ResponseEntity.status(403).build();
         }
 
         if (draft.requestedFen() == null) {
@@ -69,6 +75,9 @@ public class DraftController {
         if (currentUserId == null) {
             return ResponseEntity.status(401).build();
         }
+        if (projectRepository.isGlobalAdmin(currentUserId)) {
+            return ResponseEntity.status(403).build();
+        }
 
         if (draft.requestedFen() == null) {
             return ResponseEntity.badRequest().build();
@@ -105,6 +114,9 @@ public class DraftController {
         Long currentUserId = (Long) session.getAttribute("userId");
         if (currentUserId == null) {
             return ResponseEntity.status(401).build();
+        }
+        if (projectRepository.isGlobalAdmin(currentUserId)) {
+            return ResponseEntity.status(403).build();
         }
 
         DraftService.SubmitResult result;
