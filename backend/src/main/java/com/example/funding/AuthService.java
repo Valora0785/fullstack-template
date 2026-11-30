@@ -16,10 +16,10 @@ public class AuthService {
     }
 
     public OptionalLong authenticate(String username, String password) {
-            if (username == null || username.isBlank()
-                    || password == null || password.isBlank()) {
-                return OptionalLong.empty();
-            }
+        if (username == null || username.isBlank()
+                || password == null || password.isBlank()) {
+            return OptionalLong.empty();
+        }
 
         String sql = "SELECT id, password_hash FROM app_user WHERE username = ?";
 
@@ -31,31 +31,32 @@ public class AuthService {
                 ),
                 username
         );
-            if (accounts.isEmpty()) {
-                return OptionalLong.empty();
-            }
+        if (accounts.isEmpty()) {
+            return OptionalLong.empty();
+        }
 
-            LoginAccount account = accounts.get(0);
-            if (!encoder.matches(password, account.passwordHash())) {
-                return OptionalLong.empty();
-            }
+        LoginAccount account = accounts.get(0);
+        if (!encoder.matches(password, account.passwordHash())) {
+            return OptionalLong.empty();
+        }
 
-            return OptionalLong.of(account.id());
+        return OptionalLong.of(account.id());
 
 
     }
 
     private record LoginAccount(long id, String passwordHash) {}
 
-    public record CurrentUser(long userId, String username, String displayName) {}
+    public record CurrentUser(long userId, String username, String displayName, boolean globalAdmin) {}
 
     public java.util.Optional<CurrentUser> findCurrentUser(long userId) {
         return jdbcTemplate.query(
-                "SELECT id, username, display_name FROM app_user WHERE id = ?",
+                "SELECT id, username, display_name, is_global_admin FROM app_user WHERE id = ?",
                 (rs, rowNum) -> new CurrentUser(
                         rs.getLong("id"),
                         rs.getString("username"),
-                        rs.getString("display_name")
+                        rs.getString("display_name"),
+                        rs.getBoolean("is_global_admin")
                 ),
                 userId
         ).stream().findFirst();

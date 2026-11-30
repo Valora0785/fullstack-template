@@ -48,8 +48,44 @@ public class ProjectRepository {
         ).stream().findFirst();
     }
 
-    public record ProjectMember(long userId, String username) {}
+    public record ProjectMember(long userId, String username, List<String> roles) {}
     public record ProjectSummary(long projectId, String name, List<String> roles) {}
+
+    public boolean isGlobalAdmin(long userId) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM app_user WHERE id = ? AND is_global_admin = TRUE",
+                Integer.class, userId);
+        return count != null && count > 0;
+    }
+
+    public boolean projectExists(long projectId) {
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM research_project WHERE id = ?", Integer.class, projectId);
+        return count != null && count > 0;
+    }
+
+    public List<ProjectSummary> findAllProjects() {
+        return jdbcTemplate.query("SELECT id, name FROM research_project ORDER BY id",
+                (rs, rowNum) -> new ProjectSummary(
+                        rs.getLong("id"), rs.getString("name"), List.of()));
+    }
+
+    public int createProject(String name, long totalBudgetFen) {
+        return jdbcTemplate.update("""
+                INSERT INTO research_project (name, total_budget_fen, available_fen)
+                VALUES (?, ?, ?)
+                """, name, totalBudgetFen, totalBudgetFen);
+    }
+
+    public Optional<ProjectBudget> findBudgetForAdmin(long projectId) {
+        return jdbcTemplate.query("""
+                SELECT id, name, total_budget_fen, available_fen, frozen_fen, used_fen
+                FROM research_project WHERE id = ?
+                """, (rs, rowNum) -> new ProjectBudget(
+                rs.getLong("id"), rs.getString("name"), rs.getLong("total_budget_fen"),
+                rs.getLong("available_fen"), rs.getLong("frozen_fen"), rs.getLong("used_fen")
+        ), projectId).stream().findFirst();
+    }
 
     public List<ProjectSummary> findProjectsForMember(long currentUserId) {
         String sql = """
@@ -57,7 +93,7 @@ public class ProjectRepository {
                    (
                        SELECT GROUP_CONCAT(r.role_code ORDER BY r.role_code)
                        FROM project_role_assignment r
-                       WHERE r.project_id = p.id AND r.user_id = m.user_id
+                       WHERE r.project_id = p.id AND r.user_id = m.user_id AND r.role_code <> 'ADMIN'
                    ) AS roles
             FROM research_project p
             JOIN project_member m ON m.project_id = p.id
@@ -80,7 +116,12 @@ public class ProjectRepository {
     }
     public List<ProjectMember> findProjectMembers(long projectId) {
         String sql = """
-            SELECT m.user_id, u.username
+            SELECT m.user_id, u.username,
+                   (
+                       SELECT GROUP_CONCAT(r.role_code ORDER BY r.role_code)
+                       FROM project_role_assignment r
+                       WHERE r.project_id = m.project_id AND r.user_id = m.user_id AND r.role_code <> 'ADMIN'
+                   ) AS roles
             FROM project_member m
             JOIN app_user u ON u.id = m.user_id
             WHERE m.project_id = ?
@@ -89,10 +130,14 @@ public class ProjectRepository {
 
         return jdbcTemplate.query(
                 sql,
-                (rs, rowNum) -> new ProjectMember(
-                        rs.getLong("user_id"),
-                        rs.getString("username")
-                ),
+                (rs, rowNum) -> {
+                    String roles = rs.getString("roles");
+                    return new ProjectMember(
+                            rs.getLong("user_id"),
+                            rs.getString("username"),
+                            roles == null ? List.of() : List.of(roles.split(","))
+                    );
+                },
                 projectId
         );
     }
@@ -138,10 +183,12 @@ public class ProjectRepository {
     public boolean hasEligibleApprover(long projectId, long applicantId) {
         String sql = """
             SELECT COUNT(*)
-            FROM project_role_assignment
-            WHERE project_id = ?
-              AND role_code = 'TEACHER'
-              AND user_id <> ?
+            FROM project_role_assignment r
+            JOIN app_user u ON u.id = r.user_id
+            WHERE r.project_id = ?
+              AND r.role_code = 'TEACHER'
+              AND r.user_id <> ?
+              AND u.is_global_admin = FALSE
             """;
 
         Long count = jdbcTemplate.queryForObject(

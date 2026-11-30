@@ -43,8 +43,38 @@ public class ProjectController {
         }
 
         return ResponseEntity.ok(
-                projectRepository.findProjectsForMember(currentUserId)
+                projectRepository.isGlobalAdmin(currentUserId)
+                        ? projectRepository.findAllProjects()
+                        : projectRepository.findProjectsForMember(currentUserId)
         );
+    }
+
+    public record CreateProjectRequest(String name, Long totalBudgetFen) {}
+
+    @PostMapping("/api/projects")
+    public ResponseEntity<Void> createProject(
+            HttpServletRequest request,
+            @RequestBody CreateProjectRequest body) {
+        var session = request.getSession(false);
+        Long currentUserId = session == null ? null : (Long) session.getAttribute("userId");
+        if (currentUserId == null) {
+            return ResponseEntity.status(401).build();
+        }
+        if (!projectRepository.isGlobalAdmin(currentUserId)) {
+            return ResponseEntity.status(403).build();
+        }
+
+        String name = body.name() == null ? "" : body.name().strip();
+        Long budget = body.totalBudgetFen();
+        if (name.isBlank() || name.codePointCount(0, name.length()) > 200
+                || budget == null || budget < 0) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        if (projectRepository.createProject(name, budget) != 1) {
+            throw new IllegalStateException("创建项目时预期写入一行");
+        }
+        return ResponseEntity.status(201).build();
     }
 
     @GetMapping("/api/projects/{projectId}/budget")
@@ -61,9 +91,11 @@ public class ProjectController {
             return ResponseEntity.status(401).build();
         }
 
-        var budget = projectRepository.findBudgetForMember(projectId, currentUserId);
+        boolean admin = projectRepository.isGlobalAdmin(currentUserId);
+        var budget = admin ? projectRepository.findBudgetForAdmin(projectId)
+                : projectRepository.findBudgetForMember(projectId, currentUserId);
         if (budget.isEmpty()) {
-            return ResponseEntity.status(403).build();
+            return ResponseEntity.status(admin ? 404 : 403).build();
         }
 
         return ResponseEntity.ok(budget.get());
@@ -80,12 +112,16 @@ public class ProjectController {
         }
 
         boolean canReadMembers =
-                projectRepository.hasProjectRole(projectId, currentUserId, "ADMIN")
+                projectRepository.isGlobalAdmin(currentUserId)
                         || projectRepository.hasProjectRole(projectId, currentUserId, "TEACHER")
                         || projectRepository.hasProjectRole(projectId, currentUserId, "FINANCE");
 
         if (!canReadMembers) {
             return ResponseEntity.status(403).build();
+        }
+
+        if (!projectRepository.projectExists(projectId)) {
+            return ResponseEntity.notFound().build();
         }
 
         return ResponseEntity.ok(projectRepository.findProjectMembers(projectId));
@@ -99,6 +135,9 @@ public class ProjectController {
         Long currentUserId = session == null ? null : (Long) session.getAttribute("userId");
         if (currentUserId == null) {
             return ResponseEntity.status(401).build();
+        }
+        if (projectRepository.isGlobalAdmin(currentUserId)) {
+            return ResponseEntity.status(403).build();
         }
 
         boolean canReadApplications =
@@ -121,6 +160,9 @@ public class ProjectController {
         Long currentUserId = session == null ? null : (Long) session.getAttribute("userId");
         if (currentUserId == null) {
             return ResponseEntity.status(401).build();
+        }
+        if (projectRepository.isGlobalAdmin(currentUserId)) {
+            return ResponseEntity.status(403).build();
         }
 
         if (!draftRepository.isProjectMember(projectId, currentUserId)) {
@@ -145,6 +187,9 @@ public class ProjectController {
         if (currentUserId == null) {
             return ResponseEntity.status(401).build();
         }
+        if (projectRepository.isGlobalAdmin(currentUserId)) {
+            return ResponseEntity.status(403).build();
+        }
 
         if (!projectRepository.hasProjectRole(projectId, currentUserId, "TEACHER")) {
             return ResponseEntity.status(403).build();
@@ -164,6 +209,9 @@ public class ProjectController {
         Long currentUserId = session == null ? null : (Long) session.getAttribute("userId");
         if (currentUserId == null) {
             return ResponseEntity.status(401).build();
+        }
+        if (projectRepository.isGlobalAdmin(currentUserId)) {
+            return ResponseEntity.status(403).build();
         }
 
         if (!projectRepository.hasProjectRole(projectId, currentUserId, "FINANCE")) {
@@ -188,8 +236,12 @@ public class ProjectController {
             return ResponseEntity.status(401).build();
         }
 
-        if (!projectRepository.hasProjectRole(projectId, currentUserId, "ADMIN")) {
+        if (!projectRepository.isGlobalAdmin(currentUserId)) {
             return ResponseEntity.status(403).build();
+        }
+
+        if (!projectRepository.projectExists(projectId)) {
+            return ResponseEntity.notFound().build();
         }
 
         Long memberUserId = body.userId();
@@ -222,8 +274,12 @@ public class ProjectController {
             return ResponseEntity.status(401).build();
         }
 
-        if (!projectRepository.hasProjectRole(projectId, currentUserId, "ADMIN")) {
+        if (!projectRepository.isGlobalAdmin(currentUserId)) {
             return ResponseEntity.status(403).build();
+        }
+
+        if (!projectRepository.projectExists(projectId)) {
+            return ResponseEntity.notFound().build();
         }
 
         String roleCode = body.roleCode();
@@ -256,6 +312,9 @@ public class ProjectController {
         Long currentUserId = session == null ? null : (Long) session.getAttribute("userId");
         if (currentUserId == null) {
             return ResponseEntity.status(401).build();
+        }
+        if (projectRepository.isGlobalAdmin(currentUserId)) {
+            return ResponseEntity.status(403).build();
         }
 
         DraftService.ApprovalResult result;
@@ -291,6 +350,9 @@ public class ProjectController {
         if (currentUserId == null) {
             return ResponseEntity.status(401).build();
         }
+        if (projectRepository.isGlobalAdmin(currentUserId)) {
+            return ResponseEntity.status(403).build();
+        }
 
 
         DraftService.RejectionResult result;
@@ -322,6 +384,9 @@ public class ProjectController {
         if (currentUserId == null) {
             return ResponseEntity.status(401).build();
         }
+        if (projectRepository.isGlobalAdmin(currentUserId)) {
+            return ResponseEntity.status(403).build();
+        }
 
         try {
             String reason = body == null ? null : body.reason();
@@ -349,6 +414,9 @@ public class ProjectController {
         Long currentUserId = session == null ? null : (Long) session.getAttribute("userId");
         if (currentUserId == null) {
             return ResponseEntity.status(401).build();
+        }
+        if (projectRepository.isGlobalAdmin(currentUserId)) {
+            return ResponseEntity.status(403).build();
         }
 
         if (body == null || body.settledFen() == null) {
