@@ -46,10 +46,25 @@ JavaScript 和 TypeScript 都可以。TypeScript 额外提供类型检查能力�
 
 ## 本地运行
 
-前端使用 Vue 3、JavaScript 和 Vite 8.4.0。已验证的环境为 Node.js 24.22.0 和 npm 11.19.1。
+前端使用 Vue 3、JavaScript、Vite 和 npm。Node.js 兼容版本见 `package.json`。
+本人本次验收使用的 Node.js 和 npm 版本：待我填写。
 
-在仓库的 `frontend/` 目录执行：
+在 `frontend/` 中执行：
 
-- `npm install` 安装依赖。
-- `npm run dev` 启动开发服务器。在浏览器打开终端 `Local:` 显示的地址，确认 Vue 示例页正常显示。
-- `npm run build` 生成生产构建，产物位于 `dist/`。
+```sh
+npm ci
+npm run dev
+```
+
+打开终端显示的 `Local` 地址。当前 Vite 开发配置将 `/api` 转发至
+`http://127.0.0.1:8080`，因此需要同时启动后端。登录页打开后，
+可以用开发者工具的 Network 查看登录请求及当前用户接口的响应。
+
+执行 `npm run build` 生成 `dist/` 中的生产构建。
+
+## 从哪里找代码
+
+`src/App.vue` 是应用入口，`src/layout/` 是顶栏和侧边栏。
+`src/pages/` 下按功能存放登录、工作台、项目、成员、我的申请、审批和结算。
+页面目录内的 `*Api.js` 组织请求。审批和结算共用的历史请求位于
+`src/features/applications/applicationHistoryApi.js`。
