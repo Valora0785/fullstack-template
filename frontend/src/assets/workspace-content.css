@@ -1,0 +1,195 @@
+.funding-app .filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin: 12px 0 16px;
+}
+
+.funding-app .filter-bar label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: 100%;
+  gap: 8px;
+}
+
+.funding-app .system-header-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.funding-app .system-layout {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 24px;
+}
+
+.funding-app .system-layout .main-nav {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+
+.funding-app .system-layout .main-nav button {
+  text-align: left;
+}
+
+@media (max-width: 600px) {
+  .funding-app .system-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.funding-app .budget-card {
+  padding: 16px;
+  border: 1px solid #e4e7e1;
+  border-radius: 12px;
+  background: #fff;
+  color: #30362f;
+  font-size: 14px;
+}
+
+.funding-app .budget-amount {
+  display: block;
+  margin-top: 4px;
+  font-size: 26px;
+}
+
+.funding-app .budget-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.funding-app .budget-card--available .budget-amount {
+  color: #286044;
+}
+
+@media (max-width: 900px) {
+  .funding-app .budget-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .funding-app .budget-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.funding-app .budget-breakdown {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid #e4e7e1;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.funding-app .budget-bar {
+  display: grid;
+  grid-template-columns: 70fr 15fr 15fr;
+  height: 12px;
+  margin: 12px 0 8px;
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+.funding-app .budget-bar span:nth-child(1) {
+  background: #54836a;
+}
+
+.funding-app .budget-bar span:nth-child(2) {
+  background: #d2a364;
+}
+
+.funding-app .budget-bar span:nth-child(3) {
+  background: #84939f;
+}
+
+.funding-app .budget-legend {
+  font-size: 14px;
+  color: #485248;
+}
+
+.funding-app .applications {
+  margin-top: 16px;
+}
+
+.funding-app .application-table-wrap {
+  overflow-x: auto;
+  border: 1px solid #e4e7e1;
+  border-radius: 12px;
+  background: #fff;
+  color: #30362f;
+}
+
+.funding-app .application-table-wrap:focus-visible {
+  outline: 2px solid #286044;
+  outline-offset: 2px;
+}
+
+.funding-app .application-table {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.funding-app .application-table caption,
+.funding-app .application-table th,
+.funding-app .application-table td {
+  padding: 12px;
+  text-align: left;
+}
+
+.funding-app .application-table th {
+  border-bottom: 1px solid #e4e7e1;
+}
+
+.funding-app .application-table .amount-cell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.funding-app .status-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.funding-app .status-badge--pending {
+  background: #fff0d8;
+  color: #75450e;
+}
+
+.funding-app .status-badge--approved {
+  background: #e4f2e8;
+  color: #286044;
+}
+
+.funding-app .status-badge--rejected {
+  background: #fbe7e7;
+  color: #8c3030;
+}
+
+.funding-app .application-row > td {
+  transition: background-color 150ms ease;
+}
+
+.funding-app .application-row:hover > td {
+  background-color: #f4f5f3;
+}
+
+.funding-app .applications-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 12px;
+}

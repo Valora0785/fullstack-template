@@ -1,5 +1,6 @@
-package com.example.funding;
+package com.example.funding.application.applicant;
 
+import com.example.funding.project.ProjectRepository;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
