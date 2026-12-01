@@ -43,7 +43,47 @@ JDK 是 Java 开发工具包。后端工程需要兼容的 JDK 和构建工具�
 
 ## 当前可运行版本
 
-当前后端已配置 MySQL 连接，并提供数据库读取、密码哈希及草稿写入的学习检查程序。HTTP 接口仍只有服务检查；正式登录、草稿保存接口和完整经费业务尚未完成。数据库学习与实际验证进度见下方。
+后端使用 JDK 21、Spring Boot 4.1.2、Maven Wrapper 和 MySQL。
+提供登录、项目及预算查询、管理员项目和成员管理、申请、一级审批与结算接口。
+
+## 准备数据库
+
+1. 在本地 MySQL 中创建 `funding` 数据库。
+2. 对空库按文件名前缀顺序执行 `sql/001_*.sql` 至 `sql/008_*.sql`。
+   脚本采用手工执行方式。已有库先确认已执行到哪一步。
+3. 配置应用连接使用的数据库地址、数据库账号和密码。
+4. 本地准备管理员、申请人、老师和财务的应用登录账号。用户表保存 BCrypt
+   密码哈希。为管理员设置全局管理员标记，再用管理员页面创建项目、
+   添加成员并为对应成员分配项目老师和财务角色。
+
+Spring Boot 本地环境变量示例：
+
+```sh
+export SPRING_DATASOURCE_URL='jdbc:mysql://<数据库主机>:<端口>/funding'
+export SPRING_DATASOURCE_USERNAME='<应用数据库账号>'
+export FUNDING_DB_PASSWORD='<在本地设置的数据库密码>'
+```
+
+`FUNDING_DB_PASSWORD` 由仓库的 `application.properties` 引用。
+应用登录账号与数据库连接账号是两套配置。演示账号初始化方式及本人运行环境：待我填写。
+
+## 构建和启动
+
+在 `backend/` 中执行：
+
+```sh
+./mvnw clean package
+java -jar target/backend-0.0.1-SNAPSHOT.jar
+```
+
+默认端口为 `8080`。用 `GET /api/health` 检查服务是否响应，
+再用前端实际登录，检查数据库和业务是否接通。
+
+## 从哪里找代码
+
+在 `src/main/java/com/example/funding/` 下，`auth/` 负责登录，
+`admin/` 提供管理员操作入口，`project/` 处理项目、成员和预算数据，
+`application/` 下包含申请人办理、审批、结算和共用历史查询。
 
 ### 已采用的工具
 
