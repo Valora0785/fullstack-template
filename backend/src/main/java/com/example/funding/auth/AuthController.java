@@ -1,4 +1,4 @@
-package com.example.funding;
+package com.example.funding.auth;
 
 import org.springframework.web.bind.annotation.RestController;
 import java.util.OptionalLong;

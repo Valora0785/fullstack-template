@@ -1,4 +1,4 @@
-package com.example.funding;
+package com.example.funding.auth;
 
 import java.util.List;
 import java.util.OptionalLong;

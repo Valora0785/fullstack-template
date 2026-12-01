@@ -1,4 +1,4 @@
-package com.example.funding;
+package com.example.funding.application.applicant;
 
 public class ProjectMembershipRequiredException extends IllegalStateException {
     public ProjectMembershipRequiredException() {

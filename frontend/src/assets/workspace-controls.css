@@ -1,0 +1,137 @@
+.funding-app .draft-dialog {
+  box-sizing: border-box;
+  width: min(440px, calc(100% - 32px));
+  margin: auto;
+  padding: 24px;
+  border: 1px solid #e4e7e1;
+  border-radius: 12px;
+  background: #fff;
+  color: #30362f;
+}
+
+.funding-app .draft-dialog::backdrop {
+  background: rgb(0 0 0 / 28%);
+}
+
+.funding-app .draft-dialog form,
+.funding-app .draft-dialog label {
+  display: grid;
+  gap: 8px;
+}
+
+.funding-app .draft-dialog form {
+  gap: 12px;
+  margin-top: 12px;
+}
+.funding-app button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid #cdd7cf;
+  border-radius: 8px;
+  background: #fff;
+  color: #286044;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.funding-app button:enabled:hover {
+  border-color: #91ad9a;
+  background: #f2f8f3;
+}
+
+.funding-app button:focus-visible {
+  outline: 2px solid #286044;
+  outline-offset: 2px;
+}
+
+.funding-app button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.funding-app button[type='submit'],
+.funding-app .new-application-button {
+  border-color: #286044;
+  background: #286044;
+  color: #fff;
+}
+
+.funding-app button[type='submit']:enabled:hover,
+.funding-app .new-application-button:enabled:hover {
+  border-color: #204d37;
+  background: #204d37;
+}
+
+.funding-app .main-nav button {
+  justify-content: flex-start;
+  border-color: transparent;
+  background: transparent;
+  color: #30362f;
+}
+
+.funding-app .main-nav button[aria-current='page'] {
+  border-color: transparent;
+  background: #e4f2e8;
+  color: #286044;
+  font-weight: 600;
+}
+
+.funding-app .button-group,
+.funding-app .action-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.funding-app .button-group {
+  align-items: center;
+}
+
+.funding-app .dialog-actions {
+  justify-content: flex-end;
+}
+
+.funding-app .action-form {
+  align-items: end;
+  gap: 12px;
+}
+
+.funding-app .action-form label {
+  display: grid;
+  gap: 4px;
+}
+
+.funding-app .action-form input[type='number'] {
+  width: 112px;
+}
+
+.funding-app .status-badge--canceled {
+  background: #edf0ee;
+  color: #46534b;
+}
+
+.funding-app .budget-project-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.funding-app .member-project-name {
+  margin-bottom: 12px;
+}
+
+.funding-app .member-add-form {
+  gap: 12px 16px;
+  margin-bottom: 16px;
+}
+
+.funding-app .member-add-form + [role='status'] {
+  margin-bottom: 12px;
+}
