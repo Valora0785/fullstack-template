@@ -1,4 +1,5 @@
 <script setup>
+import ProjectSearchInput from '../../components/projects/ProjectSearchInput.vue'
 import ApprovalList from './ApprovalList.vue'
 import { useFundingWorkspace } from '../../workspace/fundingWorkspace.js'
 
@@ -18,14 +19,7 @@ const {
         <h2>待我审批</h2>
 
         <div class="filter-bar">
-          <label>
-            搜索项目
-            <input
-                v-model="approvalProjectSearch"
-                type="search"
-                placeholder="输入项目名称"
-            />
-          </label>
+          <ProjectSearchInput v-model="approvalProjectSearch" />
 
           <label>
             审批状态

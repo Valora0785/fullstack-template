@@ -1,4 +1,6 @@
 <script setup>
+import ApplicationStatusBadge from '../../components/applications/ApplicationStatusBadge.vue'
+import TableRegion from '../../components/shared/TableRegion.vue'
 import { useFundingWorkspace } from '../../workspace/fundingWorkspace.js'
 
 const {
@@ -61,7 +63,7 @@ const {
                 </select>
               </label>
             </div>
-            <div class="application-table-wrap" tabindex="0" role="region" aria-label="经费申请表格">
+            <TableRegion label="经费申请表格">
               <table class="application-table">
                 <caption>演示记录</caption>
                 <thead>
@@ -79,9 +81,9 @@ const {
                   <td>{{ application.project }}</td>
                   <td class="amount-cell">{{ application.amount }}</td>
                   <td>
-  <span class="status-badge" :class="`status-badge--${application.status}`">
+  <ApplicationStatusBadge :tone="`${application.status}`">
     {{ statusLabels[application.status] }}
-  </span>
+  </ApplicationStatusBadge>
                   </td>
                   <td>{{ application.date }}</td>
                 </tr>
@@ -90,6 +92,6 @@ const {
                 </tr>
                 </tbody>
               </table>
-            </div>
+            </TableRegion>
           </section>
 </template>

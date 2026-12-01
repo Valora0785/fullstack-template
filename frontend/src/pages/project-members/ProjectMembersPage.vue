@@ -1,4 +1,5 @@
 <script setup>
+import TableRegion from '../../components/shared/TableRegion.vue'
 import AddMemberForm from './AddMemberForm.vue'
 import MemberRoleForm from './MemberRoleForm.vue'
 import { useFundingWorkspace } from '../../workspace/fundingWorkspace.js'
@@ -25,8 +26,7 @@ const {
 
     <p v-if="memberActionMessage" role="status">{{ memberActionMessage }}</p>
 
-    <div class="application-table-wrap" tabindex="0"
-         role="region" aria-label="项目成员表格">
+    <TableRegion label="项目成员表格">
       <table class="application-table">
         <thead>
         <tr>
@@ -50,6 +50,6 @@ const {
         </tr>
         </tbody>
       </table>
-    </div>
+    </TableRegion>
   </section>
 </template>

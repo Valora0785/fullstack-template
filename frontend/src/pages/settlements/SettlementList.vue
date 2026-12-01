@@ -1,4 +1,6 @@
 <script setup>
+import ApplicationStatusBadge from '../../components/applications/ApplicationStatusBadge.vue'
+import TableRegion from '../../components/shared/TableRegion.vue'
 import SettlementForm from './SettlementForm.vue'
 import { useFundingWorkspace } from '../../workspace/fundingWorkspace.js'
 
@@ -14,13 +16,7 @@ const {
 </script>
 
 <template>
-  <div
-      v-if="showSettlementResults"
-      class="application-table-wrap"
-      tabindex="0"
-      role="region"
-      aria-label="结算申请表格"
-  >
+  <TableRegion v-if="showSettlementResults" label="结算申请表格">
     <table class="application-table">
       <thead>
       <tr>
@@ -43,14 +39,13 @@ const {
         <td class="amount-cell">{{ formatBudget(application.requestedFen) }}</td>
         <td class="amount-cell">{{ formatBudget(application.approvedFen) }}</td>
         <td>
-              <span
-                  class="status-badge"
-                  :class="settlementStatusFilter === 'settled'
-                  ? 'status-badge--approved'
-                  : 'status-badge--pending'"
+              <ApplicationStatusBadge
+                  :tone="settlementStatusFilter === 'settled'
+                  ? 'approved'
+                  : 'pending'"
               >
                 {{ settlementStatusFilter === 'settled' ? '已结算' : '待结算' }}
-              </span>
+              </ApplicationStatusBadge>
         </td>
         <td>
           <SettlementForm
@@ -68,5 +63,5 @@ const {
       </tr>
       </tbody>
     </table>
-  </div>
+  </TableRegion>
 </template>
