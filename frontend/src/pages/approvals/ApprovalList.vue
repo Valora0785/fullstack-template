@@ -1,4 +1,6 @@
 <script setup>
+import ApplicationStatusBadge from '../../components/applications/ApplicationStatusBadge.vue'
+import TableRegion from '../../components/shared/TableRegion.vue'
 import ApprovalForm from './ApprovalForm.vue'
 import { useFundingWorkspace } from '../../workspace/fundingWorkspace.js'
 
@@ -11,13 +13,7 @@ const {
 </script>
 
 <template>
-  <div
-        v-if="selectedApprovalProject"
-        class="application-table-wrap"
-        tabindex="0"
-        role="region"
-        aria-label="审批申请表格"
-    >
+  <TableRegion v-if="selectedApprovalProject" label="审批申请表格">
       <table class="application-table">
         <thead>
         <tr>
@@ -39,15 +35,15 @@ const {
           <td>{{ selectedApprovalProject.name }}</td>
           <td class="amount-cell">{{ formatBudget(application.requestedFen) }}</td>
           <td>
-  <span v-if="application.status === 'PENDING_L1'" class="status-badge status-badge--pending">
+  <ApplicationStatusBadge v-if="application.status === 'PENDING_L1'" tone="pending">
     待我审批
-  </span>
-            <span v-else-if="application.status === 'APPROVED'" class="status-badge status-badge--approved">
+  </ApplicationStatusBadge>
+            <ApplicationStatusBadge v-else-if="application.status === 'APPROVED'" tone="approved">
     已通过
-  </span>
-            <span v-else-if="application.status === 'REJECTED'" class="status-badge status-badge--rejected">
+  </ApplicationStatusBadge>
+            <ApplicationStatusBadge v-else-if="application.status === 'REJECTED'" tone="rejected">
     已驳回
-  </span>
+  </ApplicationStatusBadge>
             <span v-else>{{ application.status }}</span>
           </td>
           <td>
@@ -60,5 +56,5 @@ const {
         </tr>
         </tbody>
       </table>
-    </div>
+    </TableRegion>
 </template>

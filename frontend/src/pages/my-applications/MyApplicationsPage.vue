@@ -1,4 +1,6 @@
 <script setup>
+import ApplicationStatusBadge from '../../components/applications/ApplicationStatusBadge.vue'
+import TableRegion from '../../components/shared/TableRegion.vue'
 import EditDraftForm from './EditDraftForm.vue'
 import CancelApplicationForm from './CancelApplicationForm.vue'
 import { useFundingWorkspace } from '../../workspace/fundingWorkspace.js'
@@ -40,8 +42,7 @@ const {
       </label>
     </div>
 
-    <div v-if="projects?.length" class="application-table-wrap"
-         tabindex="0" role="region" aria-label="我的申请表格">
+    <TableRegion v-if="projects?.length" label="我的申请表格">
       <table class="application-table">
         <thead>
         <tr>
@@ -65,16 +66,16 @@ const {
             {{ application.settledFen == null ? '尚未结算' : formatBudget(application.settledFen) }}
           </td>
           <td>
-              <span v-if="application.status === 'PENDING_L1'"
-                    class="status-badge status-badge--pending">待审批</span>
-            <span v-else-if="['APPROVED', 'SETTLED'].includes(application.status)"
-                  class="status-badge status-badge--approved">
+              <ApplicationStatusBadge v-if="application.status === 'PENDING_L1'"
+                    tone="pending">待审批</ApplicationStatusBadge>
+            <ApplicationStatusBadge v-else-if="['APPROVED', 'SETTLED'].includes(application.status)"
+                  tone="approved">
                 {{ ownApplicationStatusLabels[application.status] }}
-              </span>
-            <span v-else-if="application.status === 'REJECTED'"
-                  class="status-badge status-badge--rejected">已驳回</span>
-            <span v-else-if="['CANCELED', 'CANCELLED'].includes(application.status)"
-                  class="status-badge status-badge--canceled">已取消</span>
+              </ApplicationStatusBadge>
+            <ApplicationStatusBadge v-else-if="application.status === 'REJECTED'"
+                  tone="rejected">已驳回</ApplicationStatusBadge>
+            <ApplicationStatusBadge v-else-if="['CANCELED', 'CANCELLED'].includes(application.status)"
+                  tone="canceled">已取消</ApplicationStatusBadge>
             <span v-else>{{ ownApplicationStatusLabels[application.status] ?? application.status }}</span>
           </td>
           <td>
@@ -97,6 +98,6 @@ const {
         </tr>
         </tbody>
       </table>
-    </div>
+    </TableRegion>
   </section>
 </template>

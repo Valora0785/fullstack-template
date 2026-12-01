@@ -1,4 +1,5 @@
 <script setup>
+import ProjectSearchInput from '../../components/projects/ProjectSearchInput.vue'
 import SettlementList from './SettlementList.vue'
 import { useFundingWorkspace } from '../../workspace/fundingWorkspace.js'
 
@@ -19,14 +20,7 @@ const {
         <h2>待结算</h2>
 
         <div class="filter-bar">
-          <label>
-            搜索项目
-            <input
-                v-model="settlementProjectSearch"
-                type="search"
-                placeholder="输入项目名称"
-            />
-          </label>
+          <ProjectSearchInput v-model="settlementProjectSearch" />
 
           <label>
             结算状态

@@ -1,4 +1,6 @@
 <script setup>
+import ProjectSearchInput from '../../components/projects/ProjectSearchInput.vue'
+import TableRegion from '../../components/shared/TableRegion.vue'
 import CreateProjectDialog from './CreateProjectDialog.vue'
 import { useFundingWorkspace } from '../../workspace/fundingWorkspace.js'
 
@@ -31,22 +33,13 @@ const {
     <CreateProjectDialog />
 
     <div class="filter-bar">
-      <label>
-        搜索项目
-        <input v-model="myProjectSearch" type="search" placeholder="输入项目名称" />
-      </label>
+      <ProjectSearchInput v-model="myProjectSearch" />
     </div>
 
     <p v-if="projectsMessage" role="status">{{ projectsMessage }}</p>
     <p v-else-if="!projects?.length">暂无所属项目</p>
     <p v-else-if="!matchingMyProjects.length">没有匹配的项目。</p>
-    <div
-        v-else
-        class="application-table-wrap"
-        tabindex="0"
-        role="region"
-        aria-label="我的项目表格"
-    >
+    <TableRegion v-else label="我的项目表格">
       <table class="application-table">
         <thead>
         <tr>
@@ -105,6 +98,6 @@ const {
         </tr>
         </tbody>
       </table>
-    </div>
+    </TableRegion>
   </section>
 </template>
